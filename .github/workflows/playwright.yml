@@ -16,6 +16,13 @@ jobs:
       contents: read
       checks: write
       pull-requests: read
+    outputs:
+      total: ${{ steps.test_summary.outputs.total }}
+      passed: ${{ steps.test_summary.outputs.passed }}
+      failed: ${{ steps.test_summary.outputs.failed }}
+      skipped: ${{ steps.test_summary.outputs.skipped }}
+      playwright_report_available: ${{ steps.report_status.outputs.playwright }}
+      allure_report_available: ${{ steps.report_status.outputs.allure }}
 
     steps:
       - name: Checkout Repository
@@ -36,6 +43,51 @@ jobs:
       - name: Run Playwright Tests
         run: npm test
 
+      - name: Summarize JUnit Results
+        id: test_summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("test-results/results.xml")
+          counts = {
+              "total": "Unavailable",
+              "passed": "Unavailable",
+              "failed": "Unavailable",
+              "skipped": "Unavailable",
+          }
+
+          try:
+              test_cases = ET.parse(report).getroot().findall(".//testcase")
+          except (OSError, ET.ParseError):
+              print("::warning::JUnit report is missing or invalid; test counts will be unavailable.")
+          else:
+              failed = sum(
+                  case.find("failure") is not None or case.find("error") is not None
+                  for case in test_cases
+              )
+              skipped = sum(
+                  case.find("skipped") is not None
+                  and case.find("failure") is None
+                  and case.find("error") is None
+                  for case in test_cases
+              )
+              total = len(test_cases)
+              counts = {
+                  "total": str(total),
+                  "passed": str(total - failed - skipped),
+                  "failed": str(failed),
+                  "skipped": str(skipped),
+              }
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for name, value in counts.items():
+                  output.write(f"{name}={value}\n")
+          PY
+
       - name: Setup Java for Allure
         if: always() && hashFiles('allure-results/**') != ''
         id: setup-java
@@ -47,6 +99,22 @@ jobs:
       - name: Generate Allure Report
         if: always() && steps.setup-java.outcome == 'success' && hashFiles('allure-results/**') != ''
         run: npx allure generate allure-results --clean -o allure-report
+
+      - name: Check Report Availability
+        id: report_status
+        if: always()
+        run: |
+          if [[ -s playwright-report/index.html ]]; then
+            echo "playwright=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "playwright=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [[ -s allure-report/index.html ]]; then
+            echo "allure=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allure=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish Test Report
         if: >-
@@ -89,21 +157,38 @@ jobs:
 
   deploy-report:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.test.result != 'cancelled' &&
+      (needs.test.outputs.playwright_report_available == 'true' ||
+      needs.test.outputs.allure_report_available == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       pages: write
       id-token: write
     environment: github-pages
+    outputs:
+      playwright_report_url: >-
+        ${{ steps.deployment.outputs.page_url != '' &&
+            needs.test.outputs.playwright_report_available == 'true' &&
+            steps.deployment.outputs.page_url || '' }}
+      allure_report_url: >-
+        ${{ steps.deployment.outputs.page_url != '' &&
+            needs.test.outputs.allure_report_available == 'true' &&
+            format('{0}allure/', steps.deployment.outputs.page_url) || '' }}
     steps:
       - name: Download Playwright Report
+        if: needs.test.outputs.playwright_report_available == 'true'
         uses: actions/download-artifact@v4
         with:
           name: playwright-report
           path: site
 
       - name: Download Allure Report
+        if: needs.test.outputs.allure_report_available == 'true'
         uses: actions/download-artifact@v4
         with:
           name: allure-report
@@ -122,7 +207,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   notify:
-    needs: test
+    needs: [test, deploy-report]
     if: >-
       always() &&
       github.event_name == 'push' &&
@@ -147,22 +232,56 @@ jobs:
           server_port: 587
           username: ${{ secrets.EMAIL_USERNAME }}
           password: ${{ secrets.EMAIL_PASSWORD }}
-          subject: "Playwright Test Execution - ${{ needs.test.result }}"
+          subject: "${{ needs.test.result == 'success' && '🟢' || '🔴' }} Playwright Test Execution - ${{ needs.test.result }}"
           body: |
-            Hello,
-
-            Playwright test execution has completed.
-
+            Playwright execution ${{ needs.test.result }}
             Repository: ${{ github.repository }}
             Branch: ${{ github.ref_name }}
-            Status: ${{ needs.test.result }}
-
-            GitHub Actions Run:
-            https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-            The HTML, Allure, and test results are available as workflow artifacts.
-
-            Regards,
-            GitHub Actions
+            Total: ${{ needs.test.outputs.total }}
+            Passed: ${{ needs.test.outputs.passed }}
+            Failed: ${{ needs.test.outputs.failed }}
+            Skipped: ${{ needs.test.outputs.skipped }}
+            Playwright report: ${{ needs.deploy-report.outputs.playwright_report_url || 'Unavailable (report not generated or Pages deployment failed)' }}
+            Allure report: ${{ needs.deploy-report.outputs.allure_report_url || 'Unavailable (report not generated or Pages deployment failed)' }}
+            GitHub Actions run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          html_body: |
+            <!doctype html>
+            <html>
+              <body style="margin:0;padding:24px;background:#f3f4f6;font-family:Arial,sans-serif;color:#1f2937;">
+                <table role="presentation" style="max-width:640px;margin:auto;background:#ffffff;border-collapse:collapse;width:100%;">
+                  <tr>
+                    <td style="padding:24px 28px;border-bottom:1px solid #e5e7eb;">
+                      <h2 style="margin:0 0 8px;">Playwright execution summary</h2>
+                      <p style="margin:0;font-size:18px;font-weight:bold;color:${{ needs.test.result == 'success' && '#15803d' || '#b91c1c' }};">
+                        ${{ needs.test.result == 'success' && '🟢 PASSED' || '🔴 FAILED' }}
+                      </p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:20px 28px;">
+                      <table role="presentation" style="width:100%;border-collapse:collapse;">
+                        <tr><td style="padding:7px 0;color:#6b7280;">Repository</td><td style="padding:7px 0;">${{ github.repository }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Branch</td><td style="padding:7px 0;">${{ github.ref_name }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Execution status</td><td style="padding:7px 0;">${{ needs.test.result }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Total tests</td><td style="padding:7px 0;">${{ needs.test.outputs.total }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Passed</td><td style="padding:7px 0;color:#15803d;">${{ needs.test.outputs.passed }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Failed</td><td style="padding:7px 0;color:#b91c1c;">${{ needs.test.outputs.failed }}</td></tr>
+                        <tr><td style="padding:7px 0;color:#6b7280;">Skipped</td><td style="padding:7px 0;">${{ needs.test.outputs.skipped }}</td></tr>
+                      </table>
+                      <hr style="border:0;border-top:1px solid #e5e7eb;margin:18px 0;">
+                      <p><strong>Playwright HTML report:</strong><br>
+                        ${{ needs.deploy-report.outputs.playwright_report_url != '' && format('<a href="{0}">{0}</a>', needs.deploy-report.outputs.playwright_report_url) || 'Unavailable (report not generated or Pages deployment failed)' }}
+                      </p>
+                      <p><strong>Allure report:</strong><br>
+                        ${{ needs.deploy-report.outputs.allure_report_url != '' && format('<a href="{0}">{0}</a>', needs.deploy-report.outputs.allure_report_url) || 'Unavailable (report not generated or Pages deployment failed)' }}
+                      </p>
+                      <p><strong>GitHub Actions run:</strong><br>
+                        <a href="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}">View workflow run</a>
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </body>
+            </html>
           to: ${{ vars.RECIPIENT_EMAIL }}
           from: Ajay Automation <${{ secrets.EMAIL_USERNAME }}>
