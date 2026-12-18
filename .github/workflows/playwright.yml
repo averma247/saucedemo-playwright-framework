@@ -10,16 +10,134 @@ on:
 
 jobs:
   test:
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: read
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - run: npm ci
-      - run: npx playwright install --with-deps
-      - run: npm test
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright Tests
+        run: npm test
+
+      - name: Publish Test Report
+        if: >-
+          always() &&
+          hashFiles('test-results/results.xml') != '' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: dorny/test-reporter@v1
+        with:
+          name: Playwright Test Results
+          path: test-results/results.xml
+          reporter: java-junit
+
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  deploy-report:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download Playwright Report
+        uses: actions/download-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: playwright-report
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  notify:
+    needs: test
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.test.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+      RECIPIENT_EMAIL: ${{ vars.RECIPIENT_EMAIL }}
+    steps:
+      - name: Warn if email configuration is missing
+        if: env.EMAIL_USERNAME == '' || env.EMAIL_PASSWORD == '' || env.RECIPIENT_EMAIL == ''
+        run: echo "::warning::Email notification skipped. Configure EMAIL_USERNAME and EMAIL_PASSWORD secrets and the RECIPIENT_EMAIL variable."
+
+      - name: Send Email Report
+        if: env.EMAIL_USERNAME != '' && env.EMAIL_PASSWORD != '' && env.RECIPIENT_EMAIL != ''
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 587
+          username: ${{ secrets.EMAIL_USERNAME }}
+          password: ${{ secrets.EMAIL_PASSWORD }}
+          subject: "Playwright Test Execution - ${{ needs.test.result }}"
+          body: |
+            Hello,
+
+            Playwright test execution has completed.
+
+            Repository: ${{ github.repository }}
+            Branch: ${{ github.ref_name }}
+            Status: ${{ needs.test.result }}
+
+            GitHub Actions Run:
+            https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            The HTML report and test results are available as workflow artifacts.
+
+            Regards,
+            GitHub Actions
+          to: ${{ vars.RECIPIENT_EMAIL }}
+          from: Ajay Automation <${{ secrets.EMAIL_USERNAME }}>
