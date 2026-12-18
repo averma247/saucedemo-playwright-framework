@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import LoginPage from '../pages/LoginPage.js';
 
+const INVALID_CREDENTIALS_MESSAGE =
+  'Epic sadface: Username and password do not match any user in this service';
+
 test.beforeEach(async ({ page }) => {
   const loginPage = new LoginPage(page);
   await loginPage.goto();
@@ -30,9 +33,23 @@ test('Verify invalid username and password show an error', async ({ page }) => {
 
   await loginPage.login('invalid_user', 'invalid_password');
 
-  await expect(loginPage.errorMessage).toHaveText(
-    'Epic sadface: Username and password do not match any user in this service',
-  );
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
+});
+
+test('Verify invalid username with valid password is rejected', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('invalid_user', 'secret_sauce');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
+});
+
+test('Verify valid username with invalid password is rejected', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('standard_user', 'invalid_password');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
 });
 
 test('Verify username is required', async ({ page }) => {
@@ -53,4 +70,46 @@ test('Verify password is required', async ({ page }) => {
   await expect(loginPage.errorMessage).toHaveText(
     'Epic sadface: Password is required',
   );
+});
+
+test('Verify both fields empty report the username requirement first', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('', '');
+
+  await expect(loginPage.errorMessage).toHaveText(
+    'Epic sadface: Username is required',
+  );
+});
+
+test('Verify whitespace-only username is rejected', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('   ', 'secret_sauce');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
+});
+
+test('Verify whitespace-only password is rejected', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('standard_user', '   ');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
+});
+
+test('Verify credentials are case-sensitive', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('STANDARD_USER', 'secret_sauce');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
+});
+
+test('Verify a one-character username and password are rejected', async ({ page }) => {
+  const loginPage = new LoginPage(page);
+
+  await loginPage.login('a', 'a');
+
+  await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
 });
