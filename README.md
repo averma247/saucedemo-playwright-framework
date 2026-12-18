@@ -30,7 +30,7 @@ saucedemo-playwright-framework/
 └── package-lock.json             # Locked dependency versions
 ```
 
-Playwright generates `test-results/` and `playwright-report/` when tests run. These are output directories, not source files.
+Playwright generates `test-results/`, `playwright-report/`, and `allure-results/` when tests run. The Allure HTML report is generated in `allure-report/`. These are output directories, not source files.
 
 ## Prerequisites
 
@@ -106,6 +106,15 @@ After a test run, open the HTML report:
 ```bash
 npm run test:report
 ```
+
+Generate and open the Allure report:
+
+```bash
+npx allure generate allure-results --clean -o allure-report
+npx allure open allure-report
+```
+
+GitHub Actions uploads the Allure report as an artifact and includes it at the `/allure/` path on GitHub Pages after a successful push to `master`.
 
 ## Framework conventions
 
