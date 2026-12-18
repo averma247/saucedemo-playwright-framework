@@ -1,67 +1,152 @@
-# SauceDemo Playwright Framework
+# SauceDemo Playwright Test Framework
 
-Playwright Test automation for [SauceDemo](https://www.saucedemo.com/), written in JavaScript with ECMAScript modules (ESM) and the Page Object Model (POM).
+[![Playwright Tests](https://github.com/averma247/saucedemo-playwright-framework/actions/workflows/playwright.yml/badge.svg)](https://github.com/averma247/saucedemo-playwright-framework/actions/workflows/playwright.yml)
+[![Playwright](https://img.shields.io/badge/Playwright-1.66.0-45ba4b?logo=playwright&logoColor=white)](https://playwright.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-## Project structure
+A JavaScript end-to-end test automation framework for [SauceDemo](https://www.saucedemo.com/) using Playwright Test and the Page Object Model (POM). The framework covers authentication, inventory, sorting, cart, and product-detail workflows across Chromium, Firefox, and WebKit.
+
+**Repository:** [github.com/averma247/saucedemo-playwright-framework](https://github.com/averma247/saucedemo-playwright-framework)
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
+- [Test Coverage](#test-coverage)
+- [Project Structure](#project-structure)
+- [Installation](#installation)
+- [Running Tests](#running-tests)
+- [Configuration](#configuration)
+- [Page Object Model Architecture](#page-object-model-architecture)
+- [Reporting](#reporting)
+- [GitHub Actions CI/CD](#github-actions-cicd)
+- [GitHub Pages Reports](#github-pages-reports)
+- [Automated Email Notifications](#automated-email-notifications)
+- [Framework Best Practices](#framework-best-practices)
+- [Future Enhancements](#future-enhancements)
+- [Author](#author)
+
+## Project Overview
+
+This repository demonstrates maintainable browser automation with Playwright Test, ECMAScript modules (ESM), shared test data, reusable page objects, and web-first assertions. It runs the complete suite on three desktop browser engines and produces HTML, JUnit XML, and Allure reports.
+
+## Key Features
+
+- Cross-browser automation for Chromium, Firefox, and WebKit
+- Page Object Model for locators and reusable interactions
+- Shared standard-user login and centralized test data
+- Web-first Playwright assertions with automatic waiting
+- Parallel test execution, with serial workers and retries enabled in CI
+- Playwright HTML, JUnit XML, and Allure reporting
+- GitHub Actions workflow for push and pull request validation
+- GitHub Pages deployment for Playwright and Allure reports
+- Optional Gmail email notification for `master` branch executions
+- Trace collection on the first CI retry
+- Configurable base URL and credentials through environment variables
+- Automatic screenshots for failed tests
+
+## Technology Stack
+
+| Category | Technology |
+| --- | --- |
+| Test framework | [Playwright Test](https://playwright.dev/) |
+| Language | JavaScript (ESM) |
+| Module mode | Node.js `"type": "module"` |
+| Browsers | Chromium, Firefox, WebKit |
+| Assertions | `@playwright/test` expect API |
+| HTML reporting | Playwright HTML Reporter |
+| CI reporting | JUnit XML Reporter |
+| Rich reporting | Allure Playwright Reporter |
+| CI/CD | GitHub Actions |
+| Hosting | GitHub Pages |
+| Email | Gmail SMTP through `dawidd6/action-send-mail` |
+
+## Test Coverage
+
+| Suite | Scope | Test count |
+| --- | --- | ---: |
+| Login | Successful login, locked/invalid users, missing fields, whitespace, and case sensitivity | 12 |
+| Inventory | Product display, default and custom sorting, and unauthenticated access | 8 |
+| Cart | Empty cart, add/remove behavior, all products, and cart quantities | 7 |
+| Product details | Product name, description, price, navigation, and return to inventory | 6 |
+
+The suite contains **33 tests** that run against each configured browser project.
+
+## Project Structure
 
 ```text
 saucedemo-playwright-framework/
 ├── .github/
-│   ├── agents/                  # Repository-specific Copilot agent instructions
+│   ├── agents/
+│   │   ├── playwright-architect.agent.md
+│   │   └── playwright-mentor.agent.md
 │   └── workflows/
-│       └── playwright.yml       # CI runs tests in Chromium, Firefox, and WebKit
+│       └── playwright.yml
 ├── pages/
-│   ├── CartPage.js              # Cart item locators and quantity reads
-│   ├── InventoryPage.js         # Inventory locators and product/cart/sort actions
-│   ├── LoginPage.js             # Login locators and login-page actions
-│   └── ProductDetailsPage.js    # Product details and return navigation
+│   ├── CartPage.js
+│   ├── InventoryPage.js
+│   ├── LoginPage.js
+│   └── ProductDetailsPage.js
 ├── tests/
 │   ├── helpers/
-│   │   └── loginAsStandardUser.js # Shared standard-user login setup
+│   │   └── loginAsStandardUser.js
 │   ├── test-data/
-│   │   ├── credentials.js       # Demo credentials, overridable with environment variables
-│   │   └── products.js          # Shared product names and expected prices
-│   ├── cart.spec.js              # Cart and inventory-to-cart scenarios
-│   ├── inventory.spec.js         # Inventory content and sorting scenarios
-│   ├── login.spec.js             # Successful and unsuccessful login scenarios
-│   └── product-details.spec.js   # Product detail scenarios
-├── playwright.config.js          # Base URL, browser projects, retries, reporter
-├── package.json                  # Project metadata, dependencies, and ESM mode
-└── package-lock.json             # Locked dependency versions
+│   │   ├── credentials.js
+│   │   └── products.js
+│   ├── cart.spec.js
+│   ├── inventory.spec.js
+│   ├── login.spec.js
+│   └── product-details.spec.js
+├── .gitignore
+├── package-lock.json
+├── package.json
+├── playwright.config.js
+├── allure-report/                 # Generated Allure HTML, if available locally
+├── allure-results/                # Generated Allure raw results
+├── playwright-report/             # Generated Playwright HTML report
+└── test-results/                  # JUnit XML, traces, and test artifacts
 ```
 
-Playwright generates `test-results/`, `playwright-report/`, and `allure-results/` when tests run. The Allure HTML report is generated in `allure-report/`. These are output directories, not source files.
+Generated report and result directories are ignored by Git. Their contents are recreated by test execution or CI.
 
-## Prerequisites
+## Installation
 
-- Node.js and npm
-- Playwright browser binaries. If they are not installed yet, run:
+### Prerequisites
 
-  ```bash
-  npx playwright install
-  ```
+- Node.js 20 or later
+- npm
+- Git
 
-Install project dependencies from the project directory:
+### Setup
 
 ```bash
-npm install
+git clone https://github.com/averma247/saucedemo-playwright-framework.git
+cd saucedemo-playwright-framework
+npm ci
+npx playwright install --with-deps
 ```
 
-## Run tests
-
-Run all tests in Chromium, Firefox, and WebKit:
+For a local environment where browser system dependencies are already installed:
 
 ```bash
-npm test
+npx playwright install
 ```
 
-Run the complete suite in only Chromium:
+## Running Tests
 
-```bash
-npm run test:chromium
-```
+All scripts below are defined in `package.json`.
 
-Run a feature spec in Chromium:
+| Purpose | Command |
+| --- | --- |
+| Run all tests in Chromium, Firefox, and WebKit | `npm test` |
+| Run Chromium tests | `npm run test:chromium` |
+| Run Firefox tests | `npm run test:firefox` |
+| Run WebKit tests | `npm run test:webkit` |
+| Open Playwright debugger for Chromium | `npm run test:debug -- tests/login.spec.js` |
+| Open the Playwright HTML report | `npm run test:report` |
+
+### Run a Specific Spec
 
 ```bash
 npx playwright test tests/login.spec.js --project=chromium
@@ -70,57 +155,162 @@ npx playwright test tests/cart.spec.js --project=chromium
 npx playwright test tests/product-details.spec.js --project=chromium
 ```
 
-Run a single browser project:
+## Configuration
+
+The following environment variables are supported:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BASE_URL` | `https://www.saucedemo.com` | Application under test |
+| `SAUCE_USERNAME` | `standard_user` | Standard-user login |
+| `SAUCE_PASSWORD` | `secret_sauce` | Standard-user password |
+| `HEADLESS` | `true` | Set to `false` to launch a visible browser |
+| `CI` | Not set locally | Enables CI retries and single-worker execution |
+
+Playwright captures screenshots automatically only when a test fails. Screenshots are included in Playwright test artifacts and uploaded with the `test-results` artifact in CI.
+
+Example:
 
 ```bash
-npm run test:firefox
-npm run test:webkit
+BASE_URL=https://www.saucedemo.com \
+SAUCE_USERNAME=standard_user \
+SAUCE_PASSWORD=secret_sauce \
+npm run test:chromium
 ```
 
-The default base URL and public SauceDemo credentials can be overridden with `BASE_URL`, `SAUCE_USERNAME`, and `SAUCE_PASSWORD` environment variables.
-
-Tests run headless by default. To show the browser window on macOS/Linux, run:
+Run a visible Chromium browser:
 
 ```bash
 HEADLESS=false npm run test:chromium
 ```
 
-In PowerShell, set the variable for the command like this:
+## Page Object Model Architecture
 
-```powershell
-$env:HEADLESS="false"; npx playwright test tests/login.spec.js --project=chromium
+Page objects encapsulate SauceDemo locators and interactions while spec files retain scenario setup and assertions.
+
+| Page object | Responsibility |
+| --- | --- |
+| `LoginPage` | Login inputs, login button, error message, and navigation |
+| `InventoryPage` | Inventory items, sorting, cart badge, product actions, and cart navigation |
+| `CartPage` | Cart items, product lookup, product names, and quantities |
+| `ProductDetailsPage` | Product details and return-to-inventory navigation |
+
+Shared setup is available through `loginAsStandardUser()`. Product names and prices are centralized in `tests/test-data/products.js`, while standard-user credentials are defined in `tests/test-data/credentials.js`.
+
+```text
+Spec file
+   │
+   ├── Creates page object
+   ├── Calls page-object actions
+   └── Uses Playwright assertions
+
+Page object
+   │
+   ├── Defines locators
+   └── Encapsulates interactions
 ```
 
-The GitHub Actions workflow runs the complete test suite across all configured browser projects on pushes and pull requests.
+## Reporting
 
-## Debug tests and view reports
+`playwright.config.js` enables all three reporters concurrently.
 
-Open Playwright's interactive debugger in Chromium:
-
-```bash
-npm run test:debug -- tests/login.spec.js
-```
-
-After a test run, open the HTML report:
+### Playwright HTML Report
 
 ```bash
 npm run test:report
 ```
 
-Generate and open the Allure report:
+The report is generated in `playwright-report/`.
+
+### JUnit XML Report
+
+JUnit output is written to `test-results/results.xml`. GitHub Actions parses this file to publish test counts and a JUnit test report.
+
+### Allure Report
+
+Generate and open the Allure HTML report locally:
 
 ```bash
 npx allure generate allure-results --clean -o allure-report
 npx allure open allure-report
 ```
 
-GitHub Actions uploads the Allure report as an artifact and includes it at the `/allure/` path on GitHub Pages after a successful push to `master`.
+Raw Allure results are stored in `allure-results/`. The generated HTML report is stored in `allure-report/`.
 
-## Framework conventions
+## GitHub Actions CI/CD
 
-- Each test receives an isolated Playwright `page` fixture.
-- Authenticated feature suites log in in `beforeEach()` and wait for inventory cards before testing.
-- Page objects keep page locators and reusable interactions; tests keep assertions.
-- ESM imports and exports are used throughout the framework.
-- `baseURL` is configured once, so page objects and tests use relative paths.
-- Locator actions and web-first assertions use Playwright auto-waiting; avoid fixed sleeps.
+The workflow in [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) is triggered by:
+
+- Pushes to `master`
+- Pull requests targeting `master`
+
+The `test` job runs on Ubuntu 24.04 and:
+
+1. Checks out the repository
+2. Sets up Node.js 20
+3. Installs npm dependencies with `npm ci`
+4. Installs Playwright browsers and system dependencies
+5. Runs the complete Playwright suite
+6. Reads test counts from JUnit XML
+7. Generates Allure HTML with Java 17 when Allure results exist
+8. Publishes JUnit results with `dorny/test-reporter`
+9. Uploads Playwright, JUnit/test-result, and Allure artifacts
+
+In CI, tests use one worker, fail on committed `test.only` usage, and retry twice before final failure. Traces are retained on the first retry.
+
+## GitHub Pages Reports
+
+After a successful push to `master`, the workflow deploys the generated reports to GitHub Pages.
+
+| Report | URL |
+| --- | --- |
+| Playwright HTML | [https://averma247.github.io/saucedemo-playwright-framework/](https://averma247.github.io/saucedemo-playwright-framework/) |
+| Allure HTML | [https://averma247.github.io/saucedemo-playwright-framework/allure/](https://averma247.github.io/saucedemo-playwright-framework/allure/) |
+
+Both reports are deployed only when generated HTML is available. Pull request runs upload artifacts but do not deploy Pages reports.
+
+## Automated Email Notifications
+
+The workflow sends an HTML and plain-text execution summary after pushes to `master`. It uses Gmail SMTP on port `587` and includes test counts, pass/fail status, and report links.
+
+Configure repository secrets and variables:
+
+| GitHub setting | Name | Purpose |
+| --- | --- | --- |
+| Actions secret | `EMAIL_USERNAME` | Gmail account used as sender |
+| Actions secret | `EMAIL_PASSWORD` | Gmail app password |
+| Actions variable | `RECIPIENT_EMAIL` | Recipient email address |
+
+If any value is missing, the workflow logs a warning and skips email delivery. Notification secrets and variables must be configured under **Repository Settings > Secrets and variables > Actions**.
+
+## Framework Best Practices
+
+- Keep locators and interactions inside page objects.
+- Keep scenario setup and assertions in spec files.
+- Use shared helpers for repeated setup flows.
+- Use centralized test data for credentials and product values.
+- Use web-first assertions instead of fixed waits.
+- Prefer role and test locators with exact names where appropriate.
+- Let Playwright fixtures provide isolated browser contexts.
+- Keep `baseURL` and browser configuration centralized.
+- Run targeted specs locally before running the complete suite.
+- Review Playwright traces for first-retry failures.
+- Avoid checking generated report directories into source control.
+
+## Future Enhancements
+
+Potential additions that are not yet implemented:
+
+- Mobile viewport projects
+- Microsoft Edge and branded Chrome projects
+- Visual regression testing
+- API test coverage
+- Test tagging and environment-specific test profiles
+- Slack or Microsoft Teams notifications
+- Additional checkout and account-flow coverage
+
+## Author
+
+**Ajay Verma**
+
+- GitHub: [https://github.com/averma247](https://github.com/averma247)
