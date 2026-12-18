@@ -22,6 +22,13 @@ class InventoryPage {
     return this.inventoryItems.locator('[data-test="inventory-item-price"]').allTextContents();
   }
 
+  async openProduct(name) {
+    await this.getProduct(name)
+      .getByRole('button', { name: `View details for ${name}` })
+      .last()
+      .click();
+  }
+
   async addProduct(name) {
     await this.getProduct(name).getByRole('button', { name: 'Add to cart' }).click();
   }
@@ -32,6 +39,10 @@ class InventoryPage {
 
   async sortBy(value) {
     await this.sortDropdown.selectOption(value);
+  }
+
+  async openCart() {
+    await this.cartLink.click();
   }
 }
 
