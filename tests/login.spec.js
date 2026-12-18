@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import LoginPage from '../pages/LoginPage.js';
+import { STANDARD_USER } from './test-data/credentials.js';
 
 const INVALID_CREDENTIALS_MESSAGE =
   'Epic sadface: Username and password do not match any user in this service';
@@ -12,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 test('Verify successful login', async ({ page }) => {
   const loginPage = new LoginPage(page);
 
-  await loginPage.login('standard_user', 'secret_sauce');
+  await loginPage.login(STANDARD_USER.username, STANDARD_USER.password);
 
   await expect(page).toHaveURL(/inventory.html/);
 });
@@ -65,7 +66,7 @@ test('Verify username is required', async ({ page }) => {
 test('Verify password is required', async ({ page }) => {
   const loginPage = new LoginPage(page);
 
-  await loginPage.login('standard_user', '');
+  await loginPage.login(STANDARD_USER.username, '');
 
   await expect(loginPage.errorMessage).toHaveText(
     'Epic sadface: Password is required',
@@ -101,7 +102,7 @@ test('Verify whitespace-only password is rejected', async ({ page }) => {
 test('Verify credentials are case-sensitive', async ({ page }) => {
   const loginPage = new LoginPage(page);
 
-  await loginPage.login('STANDARD_USER', 'secret_sauce');
+  await loginPage.login(STANDARD_USER.username.toUpperCase(), STANDARD_USER.password);
 
   await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
 });

@@ -1,17 +1,15 @@
 import { test, expect } from '@playwright/test';
-import LoginPage from '../pages/LoginPage.js';
 import InventoryPage from '../pages/InventoryPage.js';
-import CartPage from '../pages/CartPage.js';
-import ProductDetailsPage from '../pages/ProductDetailsPage.js';
+import { loginAsStandardUser } from './helpers/loginAsStandardUser.js';
+import { ALL_PRODUCT_NAMES } from './test-data/products.js';
 
 test.describe('Authenticated inventory scenarios', () => {
   test.beforeEach(async ({ page }) => {
-    const loginPage = new LoginPage(page);
-
-    await loginPage.goto();
-    await loginPage.login('standard_user', 'secret_sauce');
+    await loginAsStandardUser(page);
 
     await expect(page).toHaveURL(/inventory\.html/);
+    const inventoryPage = new InventoryPage(page);
+    await expect(inventoryPage.inventoryItems).toHaveCount(ALL_PRODUCT_NAMES.length);
   });
 
   test('Verify inventory page after login', async ({ page }) => {
@@ -24,154 +22,15 @@ test.describe('Authenticated inventory scenarios', () => {
   test('Verify all products are displayed', async ({ page }) => {
     const inventoryPage = new InventoryPage(page);
 
-    await expect(inventoryPage.inventoryItems).toHaveCount(6);
-
     const productNames = await inventoryPage.getProductNames();
-    expect(productNames).toEqual([
-      'Sauce Labs Backpack',
-      'Sauce Labs Bike Light',
-      'Sauce Labs Bolt T-Shirt',
-      'Sauce Labs Fleece Jacket',
-      'Sauce Labs Onesie',
-      'Test.allTheThings() T-Shirt (Red)',
-    ]);
-  });
-
-  test('Verify cart is empty initially', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await expect(inventoryPage.cartBadge).toHaveCount(0);
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Backpack')
-        .getByRole('button', { name: 'Add to cart' }),
-    ).toBeVisible();
-  });
-
-  test('Add a product to cart', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await inventoryPage.addProduct('Sauce Labs Backpack');
-
-    await expect(inventoryPage.cartBadge).toHaveText('1');
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Backpack')
-        .getByRole('button', { name: 'Remove' }),
-    ).toBeVisible();
-  });
-
-  test('Add multiple different products to cart', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await inventoryPage.addProduct('Sauce Labs Backpack');
-    await inventoryPage.addProduct('Sauce Labs Bike Light');
-
-    await expect(inventoryPage.cartBadge).toHaveText('2');
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Backpack')
-        .getByRole('button', { name: 'Remove' }),
-    ).toBeVisible();
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Bike Light')
-        .getByRole('button', { name: 'Remove' }),
-    ).toBeVisible();
-  });
-
-  test('Remove one product while keeping another in the cart', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await inventoryPage.addProduct('Sauce Labs Backpack');
-    await inventoryPage.addProduct('Sauce Labs Bike Light');
-    await inventoryPage.removeProduct('Sauce Labs Backpack');
-
-    await expect(inventoryPage.cartBadge).toHaveText('1');
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Backpack')
-        .getByRole('button', { name: 'Add to cart' }),
-    ).toBeVisible();
-    await expect(
-      inventoryPage.getProduct('Sauce Labs Bike Light')
-        .getByRole('button', { name: 'Remove' }),
-    ).toBeVisible();
-  });
-
-  test('Add the last product in the inventory to cart', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await inventoryPage.addProduct('Test.allTheThings() T-Shirt (Red)');
-
-    await expect(inventoryPage.cartBadge).toHaveText('1');
-    await expect(
-      inventoryPage.getProduct('Test.allTheThings() T-Shirt (Red)')
-        .getByRole('button', { name: 'Remove' }),
-    ).toBeVisible();
-  });
-
-  test('Add and remove all products from the cart', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    await expect(inventoryPage.inventoryItems).toHaveCount(6);
-    const productNames = await inventoryPage.getProductNames();
-
-    for (const productName of productNames) {
-      await inventoryPage.addProduct(productName);
-    }
-
-    await expect(inventoryPage.cartBadge).toHaveText('6');
-
-    for (const productName of productNames) {
-      await inventoryPage.removeProduct(productName);
-    }
-
-    await expect(inventoryPage.cartBadge).toHaveCount(0);
-  });
-
-  test('Verify products and quantities on the cart page', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-    const cartPage = new CartPage(page);
-
-    await inventoryPage.addProduct('Sauce Labs Backpack');
-    await inventoryPage.addProduct('Sauce Labs Bike Light');
-    await inventoryPage.openCart();
-
-    await expect(page).toHaveURL(/cart\.html/);
-    await expect(cartPage.cartItems).toHaveCount(2);
-    await expect(cartPage.getProductQuantity('Sauce Labs Backpack')).toHaveText('1');
-    await expect(cartPage.getProductQuantity('Sauce Labs Bike Light')).toHaveText('1');
-
-    const productNames = await cartPage.getProductNames();
-    expect(productNames).toEqual(['Sauce Labs Backpack', 'Sauce Labs Bike Light']);
-  });
-
-  test('View product details and return to inventory', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-    const productDetailsPage = new ProductDetailsPage(page);
-
-    await inventoryPage.openProduct('Sauce Labs Backpack');
-
-    await expect(page).toHaveURL(/inventory-item\.html/);
-    await expect(productDetailsPage.backToProductsButton).toBeVisible();
-    await expect(productDetailsPage.productName).toHaveText('Sauce Labs Backpack');
-    await expect(productDetailsPage.productDescription).toBeVisible();
-    await expect(productDetailsPage.productPrice).toHaveText('$29.99');
-
-    await productDetailsPage.backToProducts();
-
-    await expect(page).toHaveURL(/inventory\.html/);
-    await expect(inventoryPage.pageTitle).toHaveText('Products');
+    expect([...productNames].sort()).toEqual([...ALL_PRODUCT_NAMES].sort());
   });
 
   test('Verify products are sorted alphabetically by default', async ({ page }) => {
     const inventoryPage = new InventoryPage(page);
 
     const productNames = await inventoryPage.getProductNames();
-    expect(productNames).toEqual([
-      'Sauce Labs Backpack',
-      'Sauce Labs Bike Light',
-      'Sauce Labs Bolt T-Shirt',
-      'Sauce Labs Fleece Jacket',
-      'Sauce Labs Onesie',
-      'Test.allTheThings() T-Shirt (Red)',
-    ]);
+    expect(productNames).toEqual(ALL_PRODUCT_NAMES);
   });
 
   test('Sort products by price low to high', async ({ page }) => {
@@ -212,14 +71,7 @@ test.describe('Authenticated inventory scenarios', () => {
     await inventoryPage.sortBy('az');
 
     const names = await inventoryPage.getProductNames();
-    expect(names).toEqual([
-      'Sauce Labs Backpack',
-      'Sauce Labs Bike Light',
-      'Sauce Labs Bolt T-Shirt',
-      'Sauce Labs Fleece Jacket',
-      'Sauce Labs Onesie',
-      'Test.allTheThings() T-Shirt (Red)',
-    ]);
+    expect(names).toEqual(ALL_PRODUCT_NAMES);
   });
 
   test('Sort products alphabetically Z to A', async ({ page }) => {
@@ -228,19 +80,12 @@ test.describe('Authenticated inventory scenarios', () => {
     await inventoryPage.sortBy('za');
 
     const names = await inventoryPage.getProductNames();
-    expect(names).toEqual([
-      'Test.allTheThings() T-Shirt (Red)',
-      'Sauce Labs Onesie',
-      'Sauce Labs Fleece Jacket',
-      'Sauce Labs Bolt T-Shirt',
-      'Sauce Labs Bike Light',
-      'Sauce Labs Backpack',
-    ]);
+    expect(names).toEqual([...ALL_PRODUCT_NAMES].reverse());
   });
 });
 
 test('Redirect unauthenticated users away from the inventory page', async ({ page }) => {
-  await page.goto('https://www.saucedemo.com/inventory.html');
+  await page.goto('/inventory.html');
 
   await expect(page).toHaveURL(/saucedemo\.com\/$/);
   await expect(page.locator('#login-button')).toBeVisible();

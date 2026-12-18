@@ -23,10 +23,7 @@ class InventoryPage {
   }
 
   async openProduct(name) {
-    await this.getProduct(name)
-      .getByRole('button', { name: `View details for ${name}` })
-      .last()
-      .click();
+    await this.getProduct(name).getByText(name, { exact: true }).click();
   }
 
   async addProduct(name) {

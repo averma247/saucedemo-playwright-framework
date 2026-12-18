@@ -7,17 +7,27 @@ Playwright Test automation for [SauceDemo](https://www.saucedemo.com/), written 
 ```text
 saucedemo-playwright-framework/
 ├── .github/
-│   └── agents/                 # Repository-specific Copilot agent instructions
+│   ├── agents/                  # Repository-specific Copilot agent instructions
+│   └── workflows/
+│       └── playwright.yml       # CI runs tests in Chromium, Firefox, and WebKit
 ├── pages/
-│   ├── InventoryPage.js        # Inventory locators and product/cart/sort actions
-│   └── LoginPage.js             # Login locators and login-page actions
+│   ├── CartPage.js              # Cart item locators and quantity reads
+│   ├── InventoryPage.js         # Inventory locators and product/cart/sort actions
+│   ├── LoginPage.js             # Login locators and login-page actions
+│   └── ProductDetailsPage.js    # Product details and return navigation
 ├── tests/
-│   ├── example.spec.js          # Playwright starter examples
-│   ├── inventory.spec.js        # Inventory, cart, and product sorting scenarios
-│   └── login.spec.js            # Successful and unsuccessful login scenarios
-├── playwright.config.js         # Test discovery, browser projects, retries, reporter
-├── package.json                 # Project metadata, dependencies, and ESM mode
-└── package-lock.json            # Locked dependency versions
+│   ├── helpers/
+│   │   └── loginAsStandardUser.js # Shared standard-user login setup
+│   ├── test-data/
+│   │   ├── credentials.js       # Demo credentials, overridable with environment variables
+│   │   └── products.js          # Shared product names and expected prices
+│   ├── cart.spec.js              # Cart and inventory-to-cart scenarios
+│   ├── inventory.spec.js         # Inventory content and sorting scenarios
+│   ├── login.spec.js             # Successful and unsuccessful login scenarios
+│   └── product-details.spec.js   # Product detail scenarios
+├── playwright.config.js          # Base URL, browser projects, retries, reporter
+├── package.json                  # Project metadata, dependencies, and ESM mode
+└── package-lock.json             # Locked dependency versions
 ```
 
 Playwright generates `test-results/` and `playwright-report/` when tests run. These are output directories, not source files.
@@ -39,28 +49,40 @@ npm install
 
 ## Run tests
 
-Run all tests in Chromium:
+Run all tests in Chromium, Firefox, and WebKit:
 
 ```bash
-npx playwright test --project=chromium
+npm test
 ```
 
-Run only the login scenarios:
+Run the complete suite in only Chromium:
+
+```bash
+npm run test:chromium
+```
+
+Run a feature spec in Chromium:
 
 ```bash
 npx playwright test tests/login.spec.js --project=chromium
-```
-
-Run only the inventory scenarios:
-
-```bash
 npx playwright test tests/inventory.spec.js --project=chromium
+npx playwright test tests/cart.spec.js --project=chromium
+npx playwright test tests/product-details.spec.js --project=chromium
 ```
 
-Tests run headless by default. To show the browser window on macOS/Linux:
+Run a single browser project:
 
 ```bash
-HEADLESS=false npx playwright test tests/login.spec.js --project=chromium
+npm run test:firefox
+npm run test:webkit
+```
+
+The default base URL and public SauceDemo credentials can be overridden with `BASE_URL`, `SAUCE_USERNAME`, and `SAUCE_PASSWORD` environment variables.
+
+Tests run headless by default. To show the browser window on macOS/Linux, run:
+
+```bash
+HEADLESS=false npm run test:chromium
 ```
 
 In PowerShell, set the variable for the command like this:
@@ -69,26 +91,27 @@ In PowerShell, set the variable for the command like this:
 $env:HEADLESS="false"; npx playwright test tests/login.spec.js --project=chromium
 ```
 
-The Playwright configuration also defines Firefox and WebKit projects. Replace `chromium` with `firefox` or `webkit` to run a project in a different browser.
+The GitHub Actions workflow runs the complete test suite across all configured browser projects on pushes and pull requests.
 
 ## Debug tests and view reports
 
-Open Playwright's interactive debugger for the login tests:
+Open Playwright's interactive debugger in Chromium:
 
 ```bash
-npx playwright test tests/login.spec.js --project=chromium --debug
+npm run test:debug -- tests/login.spec.js
 ```
 
 After a test run, open the HTML report:
 
 ```bash
-npx playwright show-report
+npm run test:report
 ```
 
 ## Framework conventions
 
 - Each test receives an isolated Playwright `page` fixture.
-- Login setup for inventory scenarios is performed in `beforeEach()`.
+- Authenticated feature suites log in in `beforeEach()` and wait for inventory cards before testing.
 - Page objects keep page locators and reusable interactions; tests keep assertions.
 - ESM imports and exports are used throughout the framework.
+- `baseURL` is configured once, so page objects and tests use relative paths.
 - Locator actions and web-first assertions use Playwright auto-waiting; avoid fixed sleeps.
