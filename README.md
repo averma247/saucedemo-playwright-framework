@@ -57,6 +57,18 @@ Run only the inventory scenarios:
 npx playwright test tests/inventory.spec.js --project=chromium
 ```
 
+Tests run headless by default. To show the browser window on macOS/Linux:
+
+```bash
+HEADLESS=false npx playwright test tests/login.spec.js --project=chromium
+```
+
+In PowerShell, set the variable for the command like this:
+
+```powershell
+$env:HEADLESS="false"; npx playwright test tests/login.spec.js --project=chromium
+```
+
 The Playwright configuration also defines Firefox and WebKit projects. Replace `chromium` with `firefox` or `webkit` to run a project in a different browser.
 
 ## Debug tests and view reports
