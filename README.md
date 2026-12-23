@@ -167,6 +167,17 @@ The following environment variables are supported:
 | `HEADLESS` | `true` | Set to `false` to launch a visible browser |
 | `CI` | Not set locally | Enables CI retries and single-worker execution |
 
+For local runs, these values can be set in a project-root `.env` file. It is loaded through `dotenv` and ignored by Git:
+
+```env
+BASE_URL=https://www.saucedemo.com
+SAUCE_USERNAME=standard_user
+SAUCE_PASSWORD=secret_sauce
+HEADLESS=true
+```
+
+The demo credentials above are public SauceDemo credentials. Do not put private credentials or tokens in a committed file. GitHub Actions should use repository secrets and variables instead of a local `.env` file.
+
 Playwright captures screenshots automatically only when a test fails. Screenshots are included in Playwright test artifacts and uploaded with the `test-results` artifact in CI.
 
 Example:
