@@ -68,10 +68,10 @@ This repository demonstrates maintainable browser automation with Playwright Tes
 | --- | --- | ---: |
 | Login | Successful login, locked/invalid users, missing fields, whitespace, and case sensitivity | 12 |
 | Inventory | Product display, default and custom sorting, and unauthenticated access | 8 |
-| Cart | Empty cart, add/remove behavior, all products, and cart quantities | 7 |
+| Cart and checkout | Cart contents, item removal, checkout validation, totals, cancellation, and order completion | 18 |
 | Product details | Product name, description, price, navigation, and return to inventory | 6 |
 
-The suite contains **33 tests** that run against each configured browser project.
+The suite contains **44 tests** that run against each configured browser project.
 
 ## Project Structure
 
@@ -85,6 +85,7 @@ saucedemo-playwright-framework/
 │       └── playwright.yml
 ├── pages/
 │   ├── CartPage.js
+│   ├── CheckoutPage.js
 │   ├── InventoryPage.js
 │   ├── LoginPage.js
 │   └── ProductDetailsPage.js
@@ -203,7 +204,8 @@ Page objects encapsulate SauceDemo locators and interactions while spec files re
 | --- | --- |
 | `LoginPage` | Login inputs, login button, error message, and navigation |
 | `InventoryPage` | Inventory items, sorting, cart badge, product actions, and cart navigation |
-| `CartPage` | Cart items, product lookup, product names, and quantities |
+| `CartPage` | Cart items, product lookup, prices, quantities, removal, and cart navigation |
+| `CheckoutPage` | Checkout information, validation, order summary, and order completion |
 | `ProductDetailsPage` | Product details and return-to-inventory navigation |
 
 Shared setup is available through `loginAsStandardUser()`. Product names and prices are centralized in `tests/test-data/products.js`, while standard-user credentials are defined in `tests/test-data/credentials.js`.
