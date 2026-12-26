@@ -37,7 +37,10 @@ This repository demonstrates maintainable browser automation with Playwright Tes
 - Page Object Model for locators and reusable interactions
 - Shared standard-user login and centralized test data
 - Web-first Playwright assertions with automatic waiting
-- Parallel test execution, with serial workers and retries enabled in CI
+- Parallel test execution locally; one worker and up to two retries in CI
+- Login, logout, and unauthenticated inventory-access coverage
+- Cart add/remove, empty-cart, continue-shopping, and post-checkout cart-reset scenarios
+- Product-detail validation and add/remove cart interactions
 - Playwright HTML, JUnit XML, and Allure reporting
 - GitHub Actions workflow for push and pull request validation
 - GitHub Pages deployment for Playwright and Allure reports
@@ -67,11 +70,11 @@ This repository demonstrates maintainable browser automation with Playwright Tes
 | Suite | Scope | Test count |
 | --- | --- | ---: |
 | Login | Successful login, locked/invalid users, missing fields, whitespace, and case sensitivity | 12 |
-| Inventory | Product display, default and custom sorting, and unauthenticated access | 8 |
-| Cart and checkout | Cart contents, item removal, checkout validation, totals, cancellation, and order completion | 18 |
-| Product details | Product name, description, price, navigation, and return to inventory | 6 |
+| Inventory | Product display and ordering, sorting, logout, and unauthenticated access | 8 |
+| Cart and checkout | Empty cart, cart contents and removal, continue shopping, checkout validation/totals/cancellation, and successful order completion with cart reset | 18 |
+| Product details | Details and return navigation for all six products, plus product-detail cart add/remove | 7 |
 
-The suite contains **44 tests** that run against each configured browser project.
+The suite contains **45 scenarios per browser project** (**135 browser-specific test executions** across Chromium, Firefox, and WebKit).
 
 ## Project Structure
 
@@ -102,14 +105,17 @@ saucedemo-playwright-framework/
 ├── .gitignore
 ├── package-lock.json
 ├── package.json
-├── playwright.config.js
-├── allure-report/                 # Generated Allure HTML, if available locally
-├── allure-results/                # Generated Allure raw results
-├── playwright-report/             # Generated Playwright HTML report
-└── test-results/                  # JUnit XML, traces, and test artifacts
+└── playwright.config.js
 ```
 
-Generated report and result directories are ignored by Git. Their contents are recreated by test execution or CI.
+Test and report outputs are generated separately from the source tree:
+
+| Output path | Contents |
+| --- | --- |
+| `playwright-report/` | Playwright HTML report |
+| `test-results/` | JUnit XML and Playwright test artifacts, including failure screenshots and traces |
+| `allure-results/` | Raw Allure results |
+| `allure-report/` | Generated Allure HTML report |
 
 ## Installation
 
@@ -179,6 +185,8 @@ HEADLESS=true
 
 The demo credentials above are public SauceDemo credentials. Do not put private credentials or tokens in a committed file. GitHub Actions should use repository secrets and variables instead of a local `.env` file.
 
+The current workflow does not map `SAUCE_USERNAME`, `SAUCE_PASSWORD`, `BASE_URL`, or `HEADLESS` from GitHub settings into the test job. CI therefore uses the framework defaults unless the workflow is configured to pass custom values. Use GitHub Actions secrets for private credentials and variables for non-sensitive configuration; never commit them in `.env`.
+
 Playwright captures screenshots automatically only when a test fails. Screenshots are included in Playwright test artifacts and uploaded with the `test-results` artifact in CI.
 
 Example:
@@ -203,10 +211,10 @@ Page objects encapsulate SauceDemo locators and interactions while spec files re
 | Page object | Responsibility |
 | --- | --- |
 | `LoginPage` | Login inputs, login button, error message, and navigation |
-| `InventoryPage` | Inventory items, sorting, cart badge, product actions, and cart navigation |
+| `InventoryPage` | Inventory items, sorting, product actions, cart navigation, and logout |
 | `CartPage` | Cart items, product lookup, prices, quantities, removal, and cart navigation |
 | `CheckoutPage` | Checkout information, validation, order summary, and order completion |
-| `ProductDetailsPage` | Product details and return-to-inventory navigation |
+| `ProductDetailsPage` | Product-scoped name, description, price, cart actions, and return-to-inventory navigation |
 
 Shared setup is available through `loginAsStandardUser()`. Product names and prices are centralized in `tests/test-data/products.js`, while standard-user credentials are defined in `tests/test-data/credentials.js`.
 
@@ -271,20 +279,22 @@ The `test` job runs on Ubuntu 24.04 and:
 
 In CI, tests use one worker, fail on committed `test.only` usage, and retry twice before final failure. Traces are retained on the first retry.
 
+The workflow summarizes totals from the JUnit XML and uploads Playwright HTML, test-result, and Allure artifacts when available. Artifact retention is 30 days.
+
 ## GitHub Pages Reports
 
-After a successful push to `master`, the workflow deploys the generated reports to GitHub Pages.
+On pushes to `master`, the workflow deploys available generated reports to GitHub Pages unless the run is cancelled. Deployment is not limited to successful test runs, so reports can still be published when tests fail. Pull request runs upload artifacts but do not deploy Pages reports.
 
 | Report | URL |
 | --- | --- |
 | Playwright HTML | [https://averma247.github.io/saucedemo-playwright-framework/](https://averma247.github.io/saucedemo-playwright-framework/) |
 | Allure HTML | [https://averma247.github.io/saucedemo-playwright-framework/allure/](https://averma247.github.io/saucedemo-playwright-framework/allure/) |
 
-Both reports are deployed only when generated HTML is available. Pull request runs upload artifacts but do not deploy Pages reports.
+Each report is included only when its generated HTML is available.
 
 ## Automated Email Notifications
 
-The workflow sends an HTML and plain-text execution summary after pushes to `master`. It uses Gmail SMTP on port `587` and includes test counts, pass/fail status, and report links.
+The workflow sends an HTML and plain-text execution summary after non-cancelled pushes to `master`, including when the tests fail. It uses Gmail SMTP on port `587` and includes test counts, pass/fail status, available report links, and the Actions run link. If required email settings are missing, notification is skipped with a workflow warning.
 
 Configure repository secrets and variables:
 
