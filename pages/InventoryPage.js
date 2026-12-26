@@ -4,6 +4,8 @@ class InventoryPage {
     this.pageTitle = page.locator('[data-test="title"]');
     this.inventoryItems = page.locator('[data-test="inventory-item"]');
     this.sortDropdown = page.locator('[data-test="product-sort-container"]');
+    this.menuButton = page.locator('#react-burger-menu-btn');
+    this.logoutLink = page.locator('[data-test="logout-sidebar-link"]');
     this.cartLink = page.locator('[data-test="shopping-cart-link"]');
     this.cartBadge = page.locator('[data-test="shopping-cart-badge"]');
   }
@@ -40,6 +42,11 @@ class InventoryPage {
 
   async openCart() {
     await this.cartLink.click();
+  }
+
+  async logout() {
+    await this.menuButton.click();
+    await this.logoutLink.click();
   }
 }
 

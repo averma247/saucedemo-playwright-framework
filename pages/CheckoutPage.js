@@ -1,6 +1,5 @@
 class CheckoutPage {
   constructor(page) {
-    this.page = page;
     this.firstNameInput = page.locator('[data-test="firstName"]');
     this.lastNameInput = page.locator('[data-test="lastName"]');
     this.postalCodeInput = page.locator('[data-test="postalCode"]');
