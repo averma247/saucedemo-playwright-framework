@@ -37,6 +37,7 @@ This repository demonstrates maintainable browser automation with Playwright Tes
 - Page Object Model for locators and reusable interactions
 - Shared standard-user login and centralized test data
 - Web-first Playwright assertions with automatic waiting
+- Copilot custom agents for architecture, mentoring, and QA review
 - Parallel test execution locally; one worker and up to two retries in CI
 - Login, logout, and unauthenticated inventory-access coverage
 - Cart add/remove, empty-cart, continue-shopping, and post-checkout cart-reset scenarios
@@ -83,7 +84,8 @@ saucedemo-playwright-framework/
 ├── .github/
 │   ├── agents/
 │   │   ├── playwright-architect.agent.md
-│   │   └── playwright-mentor.agent.md
+│   │   ├── playwright-mentor.agent.md
+│   │   └── playwright-qa-reviewer.agent.md
 │   └── workflows/
 │       └── playwright.yml
 ├── pages/
