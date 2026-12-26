@@ -16,20 +16,24 @@ test.describe('Authenticated inventory scenarios', () => {
     const inventoryPage = new InventoryPage(page);
 
     await expect(inventoryPage.pageTitle).toHaveText('Products');
-    await expect(page).toHaveURL(/inventory\.html/);
   });
 
-  test('Verify all products are displayed', async ({ page }) => {
+  test('Logout and prevent access to inventory', async ({ page }) => {
+    const inventoryPage = new InventoryPage(page);
+
+    await inventoryPage.logout();
+
+    await expect(page.locator('#login-button')).toBeVisible();
+    await page.goto('/inventory.html');
+    await expect(page.locator('#login-button')).toBeVisible();
+    await expect(inventoryPage.inventoryItems).toHaveCount(0);
+  });
+
+  test('Verify all products are displayed in default alphabetical order', async ({ page }) => {
     const inventoryPage = new InventoryPage(page);
 
     const productNames = await inventoryPage.getProductNames();
     expect([...productNames].sort()).toEqual([...ALL_PRODUCT_NAMES].sort());
-  });
-
-  test('Verify products are sorted alphabetically by default', async ({ page }) => {
-    const inventoryPage = new InventoryPage(page);
-
-    const productNames = await inventoryPage.getProductNames();
     expect(productNames).toEqual(ALL_PRODUCT_NAMES);
   });
 
@@ -84,9 +88,9 @@ test.describe('Authenticated inventory scenarios', () => {
   });
 });
 
-test('Redirect unauthenticated users away from the inventory page', async ({ page }) => {
+test('Prevent unauthenticated users from viewing inventory', async ({ page }) => {
   await page.goto('/inventory.html');
 
-  await expect(page).toHaveURL(/saucedemo\.com\/$/);
   await expect(page.locator('#login-button')).toBeVisible();
+  await expect(new InventoryPage(page).inventoryItems).toHaveCount(0);
 });

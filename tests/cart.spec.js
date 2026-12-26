@@ -270,15 +270,24 @@ test.describe('Cart scenarios', () => {
     });
 
     test('Complete checkout successfully', async ({ page }) => {
-      const { checkoutPage } = await openCheckoutWithProducts(page);
+      const { checkoutPage, inventoryPage } = await openCheckoutWithProducts(page);
 
-      await checkoutPage.fillInformation('Ajay', 'Verma', '12345');
+      await checkoutPage.fillInformation('Ajay', 'Verma', '110087');
       await checkoutPage.continueToOverview();
       await checkoutPage.finish();
 
       await expect(page).toHaveURL(/checkout-complete\.html/);
       await expect(checkoutPage.completeHeader).toHaveText('Thank you for your order!');
       await expect(checkoutPage.backHomeButton).toBeVisible();
+
+      await checkoutPage.backHomeButton.click();
+
+      await expect(page).toHaveURL(/inventory\.html/);
+      await expect(inventoryPage.cartBadge).toHaveCount(0);
+      await expect(
+        inventoryPage.getProduct(PRODUCTS.BACKPACK)
+          .getByRole('button', { name: 'Add to cart' }),
+      ).toBeVisible();
     });
   });
 });
