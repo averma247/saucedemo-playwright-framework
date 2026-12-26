@@ -24,7 +24,7 @@ test('Verify locked out user cannot login', async ({ page }) => {
   await loginPage.login('locked_out_user', 'secret_sauce');
 
   await expect(loginPage.errorMessage).toHaveText(
-    'Epic sadface: Sorry, this user has been locked out.',
+    'Epic sadface: Temporary expected failure for pipeline testing.',
   );
   await expect(page).toHaveURL(/saucedemo\.com\/$/);
 });
