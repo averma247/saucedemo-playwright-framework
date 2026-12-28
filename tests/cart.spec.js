@@ -244,6 +244,87 @@ test.describe('Cart scenarios', () => {
       await expect(checkoutPage.totalLabel).toHaveText('Total: $43.18');
     });
 
+    test('E2E-01: Complete a two-product purchase and verify totals', async ({ page }) => {
+      const selectedProductNames = [PRODUCTS.BACKPACK, PRODUCTS.BIKE_LIGHT];
+      const selectedProductDetails = selectedProductNames.map((name) =>
+        PRODUCT_DETAILS.find((product) => product.name === name),
+      );
+      const expectedProductPrices = selectedProductDetails.map((product) => product.price);
+      const expectedSubtotalCents = selectedProductDetails.reduce((subtotal, { price }) => {
+        const priceMatch = price.match(/^\$(\d+)\.(\d{2})$/);
+        expect(priceMatch).not.toBeNull();
+
+        return subtotal + Number(priceMatch[1]) * 100 + Number(priceMatch[2]);
+      }, 0);
+      const inventoryPage = new InventoryPage(page);
+      const cartPage = new CartPage(page);
+
+      await inventoryPage.addProduct(PRODUCTS.BACKPACK);
+      await inventoryPage.openCart();
+
+      await expect(page).toHaveURL(/cart\.html/);
+      await expect(cartPage.cartItems).toHaveCount(1);
+      await expect(cartPage.getProduct(PRODUCTS.BACKPACK)).toBeVisible();
+
+      await cartPage.continueShopping();
+      await expect(page).toHaveURL(/inventory\.html/);
+
+      await inventoryPage.addProduct(PRODUCTS.BIKE_LIGHT);
+      await inventoryPage.openCart();
+
+      await expect(page).toHaveURL(/cart\.html/);
+      await expect(cartPage.cartItems).toHaveCount(selectedProductNames.length);
+      expect(await cartPage.getProductNames()).toEqual(selectedProductNames);
+      expect(await cartPage.getProductPrices()).toEqual(expectedProductPrices);
+
+      await cartPage.checkout();
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.fillInformation('Ajay', 'Verma', '110087');
+      await checkoutPage.continueToOverview();
+
+      await expect(page).toHaveURL(/checkout-step-two\.html/);
+      await expect(checkoutPage.summaryItems).toHaveCount(selectedProductNames.length);
+      expect(await checkoutPage.summaryProductNames.allTextContents()).toEqual(
+        selectedProductNames,
+      );
+      expect(await checkoutPage.summaryProductPrices.allTextContents()).toEqual(
+        expectedProductPrices,
+      );
+
+      const subtotalMatch = (await checkoutPage.subtotalLabel.innerText())
+        .match(/\$(\d+)\.(\d{2})$/);
+      const taxMatch = (await checkoutPage.taxLabel.innerText())
+        .match(/\$(\d+)\.(\d{2})$/);
+      const totalMatch = (await checkoutPage.totalLabel.innerText())
+        .match(/\$(\d+)\.(\d{2})$/);
+      expect(subtotalMatch).not.toBeNull();
+      expect(taxMatch).not.toBeNull();
+      expect(totalMatch).not.toBeNull();
+
+      const displayedSubtotalCents = Number(subtotalMatch[1]) * 100
+        + Number(subtotalMatch[2]);
+      const displayedTaxCents = Number(taxMatch[1]) * 100 + Number(taxMatch[2]);
+      const displayedTotalCents = Number(totalMatch[1]) * 100 + Number(totalMatch[2]);
+      expect(displayedSubtotalCents).toBe(expectedSubtotalCents);
+      expect(displayedTotalCents).toBe(displayedSubtotalCents + displayedTaxCents);
+
+      await checkoutPage.finish();
+
+      await expect(page).toHaveURL(/checkout-complete\.html/);
+      await expect(checkoutPage.completeHeader).toHaveText('Thank you for your order!');
+      await expect(checkoutPage.backHomeButton).toBeVisible();
+      await checkoutPage.backHomeButton.click();
+
+      await expect(page).toHaveURL(/inventory\.html/);
+      await expect(inventoryPage.cartBadge).toHaveCount(0);
+      for (const productName of selectedProductNames) {
+        await expect(
+          inventoryPage.getProduct(productName)
+            .getByRole('button', { name: 'Add to cart' }),
+        ).toBeVisible();
+      }
+    });
+
     test('Cancel checkout information and return to the cart', async ({ page }) => {
       const { cartPage, checkoutPage } = await openCheckoutWithProducts(page);
 
