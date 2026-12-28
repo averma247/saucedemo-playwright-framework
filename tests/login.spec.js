@@ -48,7 +48,7 @@ test('Verify invalid username with valid password is rejected', async ({ page })
 test('Verify valid username with invalid password is rejected', async ({ page }) => {
   const loginPage = new LoginPage(page);
 
-  await loginPage.login('standard_user', 'invalid_password');
+  await loginPage.login(STANDARD_USER.username, 'invalid_password');
 
   await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
 });
@@ -94,7 +94,7 @@ test('Verify whitespace-only username is rejected', async ({ page }) => {
 test('Verify whitespace-only password is rejected', async ({ page }) => {
   const loginPage = new LoginPage(page);
 
-  await loginPage.login('standard_user', '   ');
+  await loginPage.login(STANDARD_USER.username, '   ');
 
   await expect(loginPage.errorMessage).toHaveText(INVALID_CREDENTIALS_MESSAGE);
 });
