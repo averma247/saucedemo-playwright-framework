@@ -12,9 +12,6 @@ on:
     paths-ignore:
       - '**/*.md'
   workflow_dispatch:
-  schedule:
-    # Nightly at midnight IST (18:30 UTC)
-    - cron: '30 18 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
